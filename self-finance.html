@@ -1,97 +1,108 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Advisor Transition Model</title>
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/prop-types@15/prop-types.min.js"></script>
-  <script src="https://unpkg.com/recharts@2/umd/Recharts.min.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Advisor Transition Model</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 0 auto; padding: 20px; color: #1a1a1a; }
+  h2 { margin-bottom: 4px; }
+  .sub { color: #555; margin-top: 0; font-size: 14px; }
+  .panel { margin: 16px 0; padding: 14px; background: #f5f5f7; border-radius: 8px; }
+  label { font-size: 14px; font-weight: 600; display: block; }
+  input[type=range] { width: 100%; margin-top: 8px; }
+  .be { font-size: 13px; margin-top: 8px; }
+  .axis { stroke: #999; stroke-width: 1; }
+  .grid { stroke: #e2e2e6; stroke-width: 1; }
+  .line { fill: none; stroke: #2b6cb0; stroke-width: 2.5; }
+  .zero { stroke: #999; stroke-width: 1; }
+  .bemark { stroke: #d64545; stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .tick { font-size: 11px; fill: #555; }
+  .axlabel { font-size: 12px; fill: #333; }
+</style>
 </head>
 <body>
-  <div id="root"></div>
- 
-  <script type="text/babel" data-presets="react">
-    const {
-      LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-      ResponsiveContainer, ReferenceLine,
-    } = Recharts;
-    const { useState, useMemo } = React;
- 
-    // 10-yr note @ 6% -> annual P&I as fraction of principal
-    const RATE = 0.06, N = 10;
-    const PMT_FACTOR = RATE / (1 - Math.pow(1 + RATE, -N)); // ~0.13587
- 
-    const OPEX = 60000;            // annual cost per advisor
-    const TRANSITION_PCT = 0.0025; // 0.25% of AUM, borrowed
-    const GDC_PCT = 0.01;          // advisor GDC = 1% of AUM
- 
-    const fmtM = (v) => `$${(v / 1e6).toFixed(0)}M`;
-    const fmtK = (v) => `$${(v / 1e3).toFixed(0)}K`;
- 
-    function App() {
-      const [override, setOverride] = useState(25);
- 
-      const { data, breakeven } = useMemo(() => {
-        const ov = override / 100;
-        const annualDebt = PMT_FACTOR * TRANSITION_PCT;
-        const annualRev = ov * GDC_PCT;
-        const slope = annualRev - annualDebt;
-        const be = slope > 0 ? OPEX / slope : null;
- 
-        const pts = [];
-        for (let aum = 0; aum <= 200e6; aum += 5e6) {
-          pts.push({ aum, profit: slope * aum - OPEX });
-        }
-        return { data: pts, breakeven: be };
-      }, [override]);
- 
-      return (
-        <div style={{ fontFamily: "system-ui, sans-serif", maxWidth: 760, margin: "0 auto", padding: 20 }}>
-          <h2 style={{ marginBottom: 4 }}>Advisor transition: book size vs. annual profit</h2>
-          <p style={{ color: "#555", marginTop: 0, fontSize: 14 }}>
-            Debt-financed 0.25% transition · 10-yr note @ 6% · $60K opex · GDC = 1% of AUM
-          </p>
- 
-          <div style={{ margin: "16px 0", padding: 12, background: "#f5f5f7", borderRadius: 8 }}>
-            <label style={{ fontSize: 14, fontWeight: 600 }}>
-              Override (% of advisor GDC we keep): {override}%
-            </label>
-            <input
-              type="range" min={5} max={100} step={1}
-              value={override}
-              onChange={(e) => setOverride(+e.target.value)}
-              style={{ width: "100%", marginTop: 8 }}
-            />
-            <div style={{ fontSize: 13, color: "#333", marginTop: 8 }}>
-              {breakeven
-                ? <>Breakeven book size: <b>{fmtM(breakeven)}</b> AUM</>
-                : <>Negative unit economics at this override — never breaks even.</>}
-            </div>
-          </div>
- 
-          <ResponsiveContainer width="100%" height={360}>
-            <LineChart data={data} margin={{ top: 10, right: 20, bottom: 20, left: 10 }}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="aum" tickFormatter={fmtM}
-                label={{ value: "Book size (AUM)", position: "insideBottom", offset: -10 }} />
-              <YAxis tickFormatter={fmtK}
-                label={{ value: "Annual profit / loss", angle: -90, position: "insideLeft" }} />
-              <Tooltip
-                formatter={(v) => [fmtK(v), "Profit"]}
-                labelFormatter={(l) => `AUM ${fmtM(l)}`} />
-              <ReferenceLine y={0} stroke="#999" />
-              {breakeven && <ReferenceLine x={breakeven} stroke="#d64545" strokeDasharray="4 4" />}
-              <Line type="monotone" dataKey="profit" stroke="#2b6cb0" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      );
+  <h2>Advisor transition: book size vs. annual profit</h2>
+  <p class="sub">Debt-financed 0.25% transition · 10-yr note @ 6% · $60K opex · GDC = 1% of AUM</p>
+
+  <div class="panel">
+    <label>Override (% of advisor GDC we keep): <span id="ovVal">25</span>%</label>
+    <input type="range" id="ov" min="5" max="100" step="1" value="25" />
+    <div class="be" id="be"></div>
+  </div>
+
+  <svg id="chart" viewBox="0 0 780 380" width="100%"></svg>
+
+<script>
+  var RATE = 0.06, N = 10;
+  var PMT_FACTOR = RATE / (1 - Math.pow(1 + RATE, -N)); // ~0.13587
+  var OPEX = 60000, TRANSITION_PCT = 0.0025, GDC_PCT = 0.01;
+  var AUM_MAX = 200e6;
+
+  // plot geometry
+  var W = 780, H = 380, M = { t: 20, r: 20, b: 46, l: 70 };
+  var pw = W - M.l - M.r, ph = H - M.t - M.b;
+
+  function fmtM(v){ return "$" + (v/1e6).toFixed(0) + "M"; }
+  function fmtK(v){ return "$" + Math.round(v/1e3) + "K"; }
+
+  function draw(overridePct){
+    var ov = overridePct / 100;
+    var slope = ov * GDC_PCT - PMT_FACTOR * TRANSITION_PCT; // profit per $ AUM
+    var breakeven = slope > 0 ? OPEX / slope : null;
+
+    // profit at endpoints
+    var yMin = -OPEX;                      // at AUM 0
+    var yMax = slope * AUM_MAX - OPEX;     // at AUM max
+    if (yMax < 0) yMax = 0;
+    var pad = (yMax - yMin) * 0.08 || 10000;
+    yMin -= pad; yMax += pad;
+
+    function sx(aum){ return M.l + (aum / AUM_MAX) * pw; }
+    function sy(profit){ return M.t + ph - ((profit - yMin) / (yMax - yMin)) * ph; }
+
+    var s = "";
+    // grid + x ticks (every 40M)
+    for (var a = 0; a <= AUM_MAX; a += 40e6){
+      var x = sx(a);
+      s += '<line class="grid" x1="'+x+'" y1="'+M.t+'" x2="'+x+'" y2="'+(M.t+ph)+'"/>';
+      s += '<text class="tick" x="'+x+'" y="'+(M.t+ph+16)+'" text-anchor="middle">'+fmtM(a)+'</text>';
     }
- 
-    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
-  </script>
+    // y ticks (5 divisions)
+    for (var i = 0; i <= 5; i++){
+      var val = yMin + (yMax - yMin) * i / 5;
+      var y = sy(val);
+      s += '<line class="grid" x1="'+M.l+'" y1="'+y+'" x2="'+(M.l+pw)+'" y2="'+y+'"/>';
+      s += '<text class="tick" x="'+(M.l-8)+'" y="'+(y+4)+'" text-anchor="end">'+fmtK(val)+'</text>';
+    }
+    // zero line
+    if (yMin < 0 && yMax > 0){
+      var yz = sy(0);
+      s += '<line class="zero" x1="'+M.l+'" y1="'+yz+'" x2="'+(M.l+pw)+'" y2="'+yz+'"/>';
+    }
+    // profit line
+    var x0 = sx(0), y0 = sy(-OPEX);
+    var x1 = sx(AUM_MAX), y1 = sy(slope * AUM_MAX - OPEX);
+    s += '<line class="line" x1="'+x0+'" y1="'+y0+'" x2="'+x1+'" y2="'+y1+'"/>';
+    // breakeven marker
+    if (breakeven !== null && breakeven <= AUM_MAX){
+      var xb = sx(breakeven);
+      s += '<line class="bemark" x1="'+xb+'" y1="'+M.t+'" x2="'+xb+'" y2="'+(M.t+ph)+'"/>';
+    }
+    // axis labels
+    s += '<text class="axlabel" x="'+(M.l+pw/2)+'" y="'+(H-6)+'" text-anchor="middle">Book size (AUM)</text>';
+    s += '<text class="axlabel" transform="translate(16,'+(M.t+ph/2)+') rotate(-90)" text-anchor="middle">Annual profit / loss</text>';
+
+    document.getElementById("chart").innerHTML = s;
+    document.getElementById("ovVal").textContent = overridePct;
+    document.getElementById("be").innerHTML = breakeven
+      ? "Breakeven book size: <b>" + fmtM(breakeven) + "</b> AUM"
+      : "Negative unit economics — never breaks even.";
+  }
+
+  var slider = document.getElementById("ov");
+  slider.addEventListener("input", function(){ draw(+slider.value); });
+  draw(25);
+</script>
 </body>
 </html>
